@@ -1,45 +1,35 @@
-# RefDesk Native (Rust + egui/eframe)
+# RefDesk Native v0.2 (PC Portable — Full Feature Edition)
 
-Rewrite native dari **RefDesk beta 2.5** yang dirancang agar pemakaian RAM mendekati **PureRef** (puluhan MB saat *idle*, dan tetap terkendali meski memuat ribuan gambar).
+Rewrite native **PC Portable** berbasis **Rust (`eframe` + `egui` + OpenGL `glow`)** dari RefDesk beta 2.5. Dirancang untuk pemakaian RAM sangat rendah ala PureRef dengan seluruh fitur utama RefDesk sudah dipindahkan.
 
-## Kenapa jauh lebih hemat RAM dibanding Tauri/Web?
+## Arsitektur Hemat RAM (ala PureRef)
+- **Tanpa WebView2 / Chromium** — langsung OpenGL (`glow`) + `egui`.
+- **Disk-backed assets** — gambar/video tidak disimpan sebagai `Blob` / base64 di RAM.
+- **3-Tier Lazy Texture Cache + LRU Budget** (`Thumb 256px` / `Mid 768px` / `High 2048px`) — default **384 MB** (bisa diatur 128–1024 MB). Tekstur di luar layar otomatis dibuang.
+- **1 GPU Context untuk Multi-Tab & Split-Screen** — tidak ada duplikasi `iframe`/WebGL context.
+- **Portable Config** — pengaturan disimpan otomatis ke `refdesk-config.json` di samping `.exe`.
 
-1. **Tanpa browser engine (WebView2 / Chromium)** — langsung menggunakan OpenGL (`glow`) + `egui`.
-2. **Aset berbasis disk (*disk-backed*)** — gambar asli tidak ditumpuk di RAM sebagai `Blob` / base64. Untuk 5.000 gambar, metadata papan hanya memakai ~1–2 MB RAM.
-3. **2-Tier Lazy Texture Cache + LRU Budget** — hanya gambar yang *terlihat di layar* yang di-decode di background thread (`rayon`).
-   - Zoom jauh: hanya memuat thumbnail kecil (`<= 256px`).
-   - Zoom dekat: memuat resolusi tinggi (`<= 2048px`).
-   - Saat melewati batas cache (default **384 MB**, bisa diubah 128–1024 MB di menu), tekstur yang sudah keluar dari layar otomatis dibuang.
-4. **Multi-tab dalam 1 proses & 1 konteks GPU** — tidak ada lagi duplikasi `iframe` dan konteks WebGL per tab.
-5. **Format simpan `.rdesk` (ZIP biner)** — menyimpan `board.json` + byte gambar mentah (mode `Stored`), tanpa lonjakan RAM `JSON.parse` / base64.
+## Daftar Fitur Lengkap
+- **Kanvas & Navigasi**: Pan (`Middle-drag`/`Space+drag`/mode Geser), Zoom ke kursor (`Scroll`), Fit (`F`), Geser halus pakai panah (`Arrow` / `Shift+Arrow`), Kunci (`L`), Always on Top (`Pin`), Warna latar kanvas, Titik grid.
+- **Multi-Tab & Split-Screen**: `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`, `Alt+1..9`, `F2` rename, Split kiri–kanan & atas–bawah (termasuk *live mirror* tab yang sama dengan 2 kamera berbeda!).
+- **Media (Gambar & Video)**: Drag & drop file/folder (`rayon` header-only read), Video putar di player OS + opsi `ffmpeg.exe` portable untuk thumbnail & *Pilih frame thumbnail*, Rotate 90° (`R`/`Shift+R`), Flip H/V (`Alt+H`/`Alt+V`), Duplikat (`Ctrl+D`), Hapus (`Del`), Ke depan/belakang, Simpan file asli, Buka lokasi file di Explorer.
+- **Clipboard OS (`arboard`)**: Copy/Paste gambar langsung dari/ke aplikasi lain & antar tab (`Ctrl+C`/`Ctrl+X`/`Ctrl+V`).
+- **Catatan & Grup**: Sticky notes (double-click edit, 8 warna, ukuran font), Grup (`Ctrl+G`, lepas grup, nama & warna).
+- **Tata Ulang (Tidy)**: Live preview `Baris`, `Rata Baris`, `Kolom` + 6 mode urutan (`Posisi`, `Urutan masuk`, `Nama`, `Kecerahan`, `Warna`, `Acak`), slider jarak & lebar.
+- **Cari Duplikat**: Paralel (`rayon`) — `Persis sama` (`SHA-1`) & `Mirip` (`64-bit dHash`), pilihan simpan (`Resolusi terbesar`/`Awal`/`Akhir`), cakupan papan/pilihan.
+- **Palet Warna Dominan**: Ekstraksi histogram (`6/8/12/16` warna), `Tanpa BG`, klik salin HEX / salin semua.
+- **Value & Filter**: `Normal`, `Abu-abu (G)`, `2-Tone`, `3-Tone`, `4-Tone` (aktif di kanvas maupun ekspor PNG).
+- **Garis Bantu Perspektif (1–4 Titik)**: Clipped per gambar termasuk grid lengkung 4-titik fisheye, drag titik hilang, slider kerapatan garis & opasitas, kunci, reset, hapus (ikut dirender saat ekspor PNG).
+- **Slideshow**: Mode `Kanvas` & `Fokus`, `Urut`/`Acak`, durasi kustom, progress bar, navigasi panah/`Esc`.
+- **Cari Cepat (`Ctrl+K`)**: Cari nama file, teks catatan, atau nama grup.
+- **Simpan/Buka/Ekspor**:
+  - `.rdesk` (ZIP streaming tanpa base64)
+  - Importer papan lama `.refdesk` / `.json` (diekstrak ke `refdesk_cache/` agar RAM tetap hemat)
+  - **Ekspor PNG** (termasuk grup, catatan, perspektif, & value filter)
+- **Kualitas Render & Skala UI**: `Rendah/Normal/Tinggi` & `75%/85%/100%/115%`.
 
-## Fitur Utama
+## Catatan Video Thumbnail (Opsional)
+Letakkan `ffmpeg.exe` di folder yang sama dengan `refdesk-native.exe` (atau di PATH sistem) agar thumbnail video & fitur *Pilih Frame Thumbnail* aktif otomatis. Tanpa `ffmpeg`, video tetap tampil dengan ikon play dan bisa diputar ganda di player bawaan OS.
 
-- Drag & drop banyak gambar atau **folder** langsung ke kanvas
-- Multi-tab (`Ctrl+T`, `Ctrl+W`), semua berbagi 1 LRU texture cache
-- Pan (`Middle-drag`, `Space+drag`, atau mode Geser) & Zoom ke kursor (`Scroll`)
-- Box selection, drag move, proportional scale handle di pojok kanan bawah
-- Rotate 90° (`R` / `Shift+R`), Flip H/V (`Alt+H` / `Alt+V`), Duplikat (`Ctrl+D`), Hapus (`Del`)
-- Sticky Note (tambah, edit teks, ubah warna & ukuran font)
-- Grup (`Ctrl+G` / Lepas grup / nama & warna grup)
-- Undo / Redo (`Ctrl+Z` / `Ctrl+Y`) berbasis metadata (sangat ringan)
-- Tata ulang (*Tidy*): Rows, Justified Rows, Columns
-- Always on Top / Pin jendela (`Pin`)
-- Mode Abu-abu (`G`), toggle titik grid, ubah warna latar kanvas
-- Simpan/Buka format `.rdesk` (ZIP)
-- HUD pemakaian memori tekstur live + tombol **Purge Cache**
-
-## Cara Build di GitHub Actions
-
-1. Extract isi zip ini ke repository GitHub baru.
-2. Push ke branch `main`.
-3. Buka tab **Actions** → pilih workflow **Build RefDesk Native**.
-4. Setelah selesai, download artifact `refdesk-native-windows`, `refdesk-native-linux`, atau `refdesk-native-macos`.
-
-## Cara Build Lokal
-
-```bash
-cargo build --release
-```
-
-Binary akan tersedia di `target/release/refdesk-native` (atau `.exe` di Windows).
+## Build via GitHub Actions
+Push isi repo ini ke branch `main` di GitHub → buka tab **Actions** → download artifact binary `refdesk-native-windows` (`.exe` portable).
