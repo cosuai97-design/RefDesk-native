@@ -3048,10 +3048,10 @@ fn draw_transformed_image(
     let rot = |dx: f32, dy: f32| pos2(c.x + dx * cs - dy * sn, c.y + dx * sn + dy * cs);
 
     let mut mesh = Mesh::with_texture(tex_id);
-    mesh.colored_vertex(rot(-hw, -hh), pos2(u0, v0), Color32::WHITE);
-    mesh.colored_vertex(rot(hw, -hh), pos2(u1, v0), Color32::WHITE);
-    mesh.colored_vertex(rot(hw, hh), pos2(u1, v1), Color32::WHITE);
-    mesh.colored_vertex(rot(-hw, hh), pos2(u0, v1), Color32::WHITE);
+    mesh.vertices.push(egui::epaint::Vertex { pos: rot(-hw, -hh), uv: pos2(u0, v0), color: Color32::WHITE });
+    mesh.vertices.push(egui::epaint::Vertex { pos: rot(hw, -hh), uv: pos2(u1, v0), color: Color32::WHITE });
+    mesh.vertices.push(egui::epaint::Vertex { pos: rot(hw, hh), uv: pos2(u1, v1), color: Color32::WHITE });
+    mesh.vertices.push(egui::epaint::Vertex { pos: rot(-hw, hh), uv: pos2(u0, v1), color: Color32::WHITE });
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
     painter.add(Shape::mesh(mesh));
